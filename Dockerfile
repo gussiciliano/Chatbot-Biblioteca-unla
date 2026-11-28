@@ -1,6 +1,23 @@
+#Se genera una etapa base
+FROM eclipse-temurin:17-jdk-noble AS base
+
+WORKDIR /app
+
+#Copiamos el wrapper de maven del propio proyecto para que todos usen el mismo y no varie.
+COPY mvnw .
+COPY .mvn/ .mvn/
+
+RUN chmod +x mvnw
+
+#Etapa de desarrollo
+FROM base AS dev
+
+COPY pom.xml .
+COPY src src
+
+CMD ["./mvnw", "-B", "spring-boot:run"]
+
 # ETAPA DE CONSTRUCCION: COMPILA EL PROYECTO Y GENERA EL .JAR
-
-
 FROM eclipse-temurin:17-jdk-noble AS build
 
 WORKDIR /app
