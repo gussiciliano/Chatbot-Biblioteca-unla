@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.chatbot.unla.services.IChatQuestionSelectorService;
@@ -16,7 +17,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Service("chatQuestionSelectorService")
 public class ChatQuestionSelectorService implements IChatQuestionSelectorService {
 	
-	private static final String OLLAMA_URL = "http://localhost:11434/api/chat";
+    @Value("${OLLAMA_BASE_URL:http://localhost:11434}")
+	private String ollamaBaseUrl;
+
     private static final String MODEL = "qwen3:0.6b";
 
     public String obtenerPreguntaSimilar(List<String> preguntas, String preguntaUsuario) {
@@ -59,7 +62,7 @@ public class ChatQuestionSelectorService implements IChatQuestionSelectorService
             );
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(OLLAMA_URL))
+                    .uri(URI.create(ollamaBaseUrl + "/api/chat"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();

@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.chatbot.unla.entities.BaseDeConocimiento;
@@ -24,7 +25,9 @@ public class ChatEmbeddingService implements IChatEmbeddingService {
 	@Autowired
 	private IBaseDeConocimientoRepository baseDeConocimientoRepository;
 	
-	private static final String OLLAMA_URL = "http://localhost:11434/api/embeddings";
+	@Value("${OLLAMA_BASE_URL:http://localhost:11434}")
+	private String ollamaBaseUrl;
+
     private static final String MODEL = "nomic-embed-text";
 
 	public List<String> obtenerPreguntasSimilares(String preguntaUsuario) {
@@ -39,7 +42,7 @@ public class ChatEmbeddingService implements IChatEmbeddingService {
 	        ));
 
 	        HttpRequest userEmbeddingRequest = HttpRequest.newBuilder()
-	                .uri(URI.create(OLLAMA_URL))
+	                .uri(URI.create(ollamaBaseUrl + "/api/embeddings"))
 	                .header("Content-Type", "application/json")
 	                .POST(HttpRequest.BodyPublishers.ofString(userEmbeddingBody))
 	                .build();
