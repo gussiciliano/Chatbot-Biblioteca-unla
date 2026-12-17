@@ -1,9 +1,5 @@
 # 🐳 Entorno de producción
 
-> **Estado:** en construcción. Por ahora este documento cubre sólo la **imagen de la aplicación**. La base de datos, Ollama y el reverse proxy se van a sumar con Docker Compose en los próximos PRs.
-
----
-
 ## ⚙️ Requisitos previos
 
 - **Linux**, o **WSL 2** en Windows con cualquier distribución que Docker Engine soporte oficialmente (por ejemplo Ubuntu, Debian o Fedora). Estos pasos se probaron en Ubuntu.
@@ -168,7 +164,56 @@ docker network rm prueba-chatbot
 Los dos contenedores se borran solos al detenerse (`--rm`), y la base de datos se descarta con ellos. El `.env` de prueba puede quedar, porque git lo ignora; para usar la aplicación con una base real, hay que reemplazar sus valores.
 
 ---
+## DOCKER COMPOSE PROD
+## Levantar el entorno completo con Docker Compose
 
-## ⚠️ Limitaciones actuales
+[`docker-compose.prod.yml`](../docker-compose.prod.yml) levanta la aplicación, MySQL, Ollama y el reverse proxy. Los comandos se ejecutan desde la raíz del repositorio.
 
-- **El chat todavía no funciona dentro del contenedor.** La dirección de Ollama está escrita en el código Java como `http://localhost:11434`, así que dentro del contenedor la aplicación lo busca en sí misma y falla. A diferencia de la base de datos, no se puede cambiar con una variable de entorno: hay que parametrizarla en el código.
+**1. Crear el `.env`** con `cp .env.example .env` y completarlo:
+
+| Variable | Qué poner |
+|---|---|
+| `CHAT_BOT_UNLA_PORT` | Puerto donde queda la aplicación, por ejemplo `80`. |
+| `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | Base, usuario y contraseña de la aplicación. MySQL los crea al arrancar por primera vez. |
+| `DB_URL` | `jdbc:mysql://db:3306/<DB_DATABASE>?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true` |
+| `DB_ROOT_PASSWORD` | Contraseña de `root` de MySQL. Obligatoria. |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | Cuenta de correo y su contraseña de aplicación. |
+| `OLLAMA_TAG` | Versión de Ollama, por ejemplo `0.40.22` (vacía usa `latest`). |
+| `OLLAMA_BASE_URL` | `http://ollama:11434` |
+
+`DB_HOST_PORT` no se usa en producción.
+
+> Los datos de la base sólo se aplican la primera vez, con el volumen vacío. Si después se cambian, la aplicación falla con `Access denied`: hay que empezar de cero (`down -v`).
+
+**2. Levantar:**
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+**3. Descargar los modelos** (sólo la primera vez; quedan guardados en un volumen):
+
+```bash
+docker compose -f docker-compose.prod.yml exec ollama ollama pull nomic-embed-text
+docker compose -f docker-compose.prod.yml exec ollama ollama pull qwen3:0.6b
+```
+
+**4. Entrar** a http://localhost:`CHAT_BOT_UNLA_PORT`.
+
+### Cómo está armado
+
+- **Servicios:** `proxy` (nginx, [`docker/nginx/default.conf`](../docker/nginx/default.conf)), `chat-bot-unla` (la aplicación), `db` (MySQL) y `ollama`.
+- **Sólo el proxy publica un puerto.** La aplicación, MySQL y Ollama no son accesibles desde fuera de Docker.
+- **Dos redes:** `frontend` (proxy y aplicación) y `backend` (aplicación, MySQL y Ollama). El proxy no llega a la base ni a Ollama.
+- **Volúmenes:** `db-data` (base de datos) y `ollama-data` (modelos). Sobreviven a `docker compose down`.
+- **Reinicio:** todos con `restart: unless-stopped`.
+
+### Comandos útiles
+
+```bash
+docker compose -f docker-compose.prod.yml ps                     # estado
+docker compose -f docker-compose.prod.yml logs -f chat-bot-unla  # logs (Ctrl+C para salir)
+docker compose -f docker-compose.prod.yml up -d --build          # actualizar después de un git pull
+docker compose -f docker-compose.prod.yml down                   # detener (conserva los datos)
+docker compose -f docker-compose.prod.yml down -v                # borrar todo, incluidos base y modelos
+```
