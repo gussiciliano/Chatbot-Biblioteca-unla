@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
@@ -47,6 +48,9 @@ public class PreguntaUsuarioController {
     
     @Autowired
     private UsuarioService usuarioService;
+
+    @Value("${OLLAMA_BASE_URL:http://localhost:11434}")
+    private String ollamaBaseUrl;
 
     @GetMapping("/lista")
     public String listarPreguntas(Model model) {
@@ -238,9 +242,9 @@ public class PreguntaUsuarioController {
 	                "model", "nomic-embed-text",
 	                "prompt", pregunta
 	    		));
-	
+                    
 	    	HttpRequest preguntaRequest = HttpRequest.newBuilder()
-	    			.uri(URI.create("http://localhost:11434/api/embeddings"))
+	    			.uri(URI.create(ollamaBaseUrl + "/api/embeddings"))
 	    			.header("Content-Type", "application/json")
 	    			.POST(HttpRequest.BodyPublishers.ofString(preguntaBody))
 	    			.build();

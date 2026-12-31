@@ -1,0 +1,92 @@
+services:
+  chat-bot-unla:
+    build:
+      context: .
+      target: dev
+      args:
+        UID: ${HOST_UID}
+        GID: ${HOST_GID}
+    env_file: .env
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+    ports:
+      - "${CHAT_BOT_UNLA_PORT:-8080}:8080"
+    volumes:
+      - maven-cache:/home/devuser/.m2
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama-model-init:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        # Cambios en el codigo fuente
+        - action: sync+exec
+          path: ./src
+          target: /app/src
+          exec:
+            command: ./mvnw -B -q compile
+        # Cambios en el pom.xml
+        - action: sync+restart
+          path: ./pom.xml
+          target: /app/pom.xml
+  
+  db:
+    image: mysql:${MYSQL_TAG:-8.0}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${DB_HOST_PORT:-3306}:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  ollama-model-init:
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: ${OLLAMA_BASE_URL}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama pull nomic-embed-text &&
+        ollama pull qwen3:0.6b
+    restart: "no"
+
+volumes:
+  maven-cache:
+  db-data:
+  ollama-data:
+
+      
+
+    
+    
+    

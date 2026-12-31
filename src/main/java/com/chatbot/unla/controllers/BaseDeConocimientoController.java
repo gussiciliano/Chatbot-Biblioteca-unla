@@ -21,6 +21,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -52,6 +53,9 @@ public class BaseDeConocimientoController {
 	@Autowired
     private IBaseDeConocimientoService baseDeConocimientoService;
 	
+    @Value("${OLLAMA_BASE_URL:http://localhost:11434}")
+    private String ollamaBaseUrl;
+
 	@GetMapping("/")
 	public String crear(Model model) {
 	    
@@ -277,7 +281,7 @@ public class BaseDeConocimientoController {
 	    		));
 	
 	    	HttpRequest preguntaRequest = HttpRequest.newBuilder()
-	    			.uri(URI.create("http://localhost:11434/api/embeddings"))
+	    			.uri(URI.create(ollamaBaseUrl +"/api/embeddings"))
 	    			.header("Content-Type", "application/json")
 	    			.POST(HttpRequest.BodyPublishers.ofString(preguntaBody))
 	    			.build();
