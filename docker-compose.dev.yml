@@ -3,6 +3,9 @@ services:
     build:
       context: .
       target: dev
+      args:
+        UID: ${HOST_UID}
+        GID: ${HOST_GID}
     env_file: .env
     environment:
       DB_URL: ${DB_URL}
@@ -14,7 +17,7 @@ services:
     ports:
       - "${CHAT_BOT_UNLA_PORT:-8080}:8080"
     volumes:
-      - maven-cache:/root/.m2
+      - maven-cache:/home/devuser/.m2
     depends_on:
       db:
         condition: service_healthy

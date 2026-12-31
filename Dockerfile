@@ -12,8 +12,20 @@ RUN chmod +x mvnw
 #Etapa de desarrollo
 FROM base AS dev
 
-COPY pom.xml .
-COPY src src
+ARG UID
+ARG GID
+
+# Se elimina "ubuntu", que la imagen trae con el 1000
+RUN (userdel -r ubuntu || true) \
+    && groupadd -g ${GID} devgroup \
+    && useradd -u ${UID} -g devgroup -m -s /bin/bash devuser \
+    && mkdir -p /home/devuser/.m2 \
+    && chown -R devuser:devgroup /app /home/devuser/.m2
+
+COPY --chown=devuser:devgroup pom.xml .
+COPY --chown=devuser:devgroup src src
+
+USER devuser
 
 CMD ["./mvnw", "-B", "spring-boot:run"]
 
